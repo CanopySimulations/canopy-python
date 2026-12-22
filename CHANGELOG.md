@@ -1,3 +1,6 @@
+From version 9.11, release notes are published on the [GitHub Releases page](https://github.com/CanopySimulations/canopy-python/releases).
+This file contains the release notes for earlier versions.
+
 # 9.4 Release
 ## New Features
  - Channel data is now loaded from Parquet files where available, providing improved download performance. The client automatically falls back to legacy binary formats when Parquet files are not present.

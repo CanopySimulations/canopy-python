@@ -1,0 +1,82 @@
+# Publishes the canopy package to PyPI when a GitHub release is published.
+#
+# Manual runs and pull requests that change the release process are dry runs. They check a release
+# of the next version from the latest master commit and build the package, but publish nothing.
+#
+# PyPI trusts this workflow file in the pypi environment. If either name changes, update the
+# trusted publisher settings for the canopy project on PyPI.
+
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'release.py'
+
+permissions: {}
+
+jobs:
+  build:
+    name: Check and build
+    # Pre-releases are not published to PyPI.
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.10'
+
+      - name: Check release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONUNBUFFERED: '1'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            python release.py check-release --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA"
+            version="${GITHUB_REF_NAME#v}"
+          else
+            python release.py check-release --repository "$GITHUB_REPOSITORY"
+            version=$(python release.py version)
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          python -m pip install --upgrade pip build
+          sed -i -e "s/version = \"[0-9.]*\"/version = \"$VERSION\"/" pyproject.toml
+          python -m build
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: Publish to PyPI
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/canopy/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
