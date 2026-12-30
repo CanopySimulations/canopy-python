@@ -2,6 +2,9 @@
 # Create and test a Python package on multiple Python versions.
 # Add steps that analyze code, save the dist with the build record, publish to a PyPI-compatible index, and more:
 # https://docs.microsoft.com/azure/devops/pipelines/languages/python
+#
+# Pull request and master builds are published to the canopysimulations Azure Artifacts feed.
+# Releases are published to PyPI by the GitHub release workflow in .github/workflows/release.yml.
 
 trigger:
 - master
@@ -11,15 +14,6 @@ pool:
 
 variables:
   python.buildVersion: '3.10'
-  isPullRequest: ${{ eq(variables['Build.Reason'], 'PullRequest') }}
-  major: 9
-  minor: $[counter(variables.major, 0)]
-  ${{ if eq(variables['isPullRequest'], 'True') }}:
-    buildVersion: $[format('{0}.{1}.dev1', variables.major, variables.minor)]
-  ${{ if eq(variables['isPullRequest'], 'False') }}:
-    buildVersion: $[format('{0}.{1}', variables.major, variables.minor)]
-
-name: '$(buildVersion)'
 
 jobs:
   - job: Test
@@ -66,6 +60,11 @@ jobs:
     dependsOn: Test
 
     steps:
+    # Versions come from release tags, so fetch the full history and the tags.
+    - checkout: self
+      fetchDepth: 0
+      fetchTags: true
+
     - task: UsePythonVersion@0
       inputs:
         versionSpec: '$(python.buildVersion)'
@@ -76,6 +75,17 @@ jobs:
         pip install -r requirements.txt
         pip install build
       displayName: 'Install dependencies'
+
+    - script: |
+        set -e
+        if [ "$BUILD_REASON" = "PullRequest" ]; then
+          version=$(python release.py version --dev "$BUILD_BUILDID")
+        else
+          version=$(python release.py version --rc)
+        fi
+        echo "##vso[task.setvariable variable=buildVersion]$version"
+        echo "##vso[build.updatebuildnumber]$version"
+      displayName: 'Set version'
 
     - script: |
         sed -i -e "s/version = \"[0-9.]*\"/version = \"$BUILDVERSION\"/" pyproject.toml
@@ -90,14 +100,17 @@ jobs:
         pip install twine
       displayName: 'Install twine'
 
+    # Publish pull request builds from this repository, not forks, and master builds.
     - task: TwineAuthenticate@1
+      condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'), or(eq(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/master')))
       inputs:
-        pythonUploadServiceConnection: 'PyPI'
+        artifactFeed: 'canopysimulations'
 
     #- script: |
     #    cat $(PYPIRC_PATH)
     #  displayName: 'Output PYPIRC'
 
     - script: |
-        twine upload --config-file $(PYPIRC_PATH) dist/* -r pypi
+        twine upload --config-file $(PYPIRC_PATH) dist/* -r canopysimulations
+      condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'), or(eq(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/master')))
       displayName: 'Upload package'

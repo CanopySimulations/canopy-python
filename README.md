@@ -8,7 +8,8 @@ feature or bug fix).
 
 ### Changelog
 
-The changelog is available [here](CHANGELOG.md).
+Release notes are published on the [GitHub Releases page](https://github.com/CanopySimulations/canopy-python/releases).
+Notes for versions before 9.11 are in the [changelog](CHANGELOG.md).
 
 ### Requirements.
 
@@ -151,6 +152,38 @@ You can configure your proxy server by passing in a `proxy` argument to the `can
 ```python
 async with canopy.Session(authentication_data, proxy=canopy.ProxyConfiguration('http://some.proxy.com', 'user', 'pass')) as session:
 ``` 
+
+# Releasing
+
+Pull request and `master` builds are published to the `canopysimulations` Azure Artifacts feed.
+Releases are published to PyPI.
+
+Versions come from release tags. Each build uses the next minor version after the latest release:
+
+| Build | Version | Example after `v9.10` |
+|---|---|---|
+| Pull request | Next version, `dev` and the Azure Pipelines build ID | `9.11.dev48213` |
+| `master` | Next version, `rc` and the number of commits since the latest release | `9.11rc3` |
+| Release | The release tag without the `v` | `9.11` |
+
+To publish a release, wait until the Azure Pipelines build of the latest `master` commit has passed, then:
+
+1. Open the [GitHub Releases page](https://github.com/CanopySimulations/canopy-python/releases) and select *Draft a new release*.
+2. Under *Choose a tag*, type the new version, for example `v9.11`, and select *Create new tag on publish*.
+   Leave the target as `master`.
+3. Write the release notes, or select *Generate release notes*.
+4. Leave *Set as a pre-release* unticked and select *Publish release*.
+
+This starts the [release workflow](.github/workflows/release.yml). It checks that the tag is the next minor or major
+version (`v9.11` or `v10.0` after `v9.10`), that the commit is on `master`, and that its Azure Pipelines build passed.
+It then publishes the package to PyPI. To try the workflow without publishing, run it from the *Actions* tab.
+
+If the release workflow fails:
+
+| Problem | What to do |
+|---|---|
+| The release needs to change: wrong tag, wrong target, *Set as a pre-release* ticked, or the code needs a fix | Delete the release and its tag with `gh release delete v9.11 --cleanup-tag --yes`, fix the problem, then publish the release again. |
+| Azure Pipelines or PyPI was not ready: the build was still running or failed because of a flaky test, or PyPI was unavailable | When it is ready, select *Re-run failed jobs* on the workflow run. |
 
 # Updating the OpenAPI Client
 
