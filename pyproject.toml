@@ -24,7 +24,7 @@ dependencies = [
     "pandas>=0.25.1",
     "aiohttp",
     "munch",
-    "polars"
+    "polars<2"
 ]
 
 [tool.setuptools]
