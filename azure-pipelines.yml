@@ -111,6 +111,6 @@ jobs:
     #  displayName: 'Output PYPIRC'
 
     - script: |
-        twine upload --config-file $(PYPIRC_PATH) --skip-existing dist/* -r canopysimulations
+        twine upload --config-file $(PYPIRC_PATH) dist/* -r canopysimulations
       condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'), or(eq(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/master')))
       displayName: 'Upload package'
